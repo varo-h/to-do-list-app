@@ -326,28 +326,30 @@ function nextDueDate(dueAt, recurrence) {
   switch (recurrence.unit) {
     case "day":
       d.setDate(d.getDate() + every);
-      d.setHours(23, 59, 0, 0);
       break;
     case "week":
       return nextWeeklyDate(base, every, recurrence.days || []);
     case "month_end":
-      d.setMonth(d.getMonth() + every);
       d.setDate(1);
-      d.setMonth(d.getMonth() + 1);
+      d.setMonth(d.getMonth() + every + 1);
       d.setDate(0);
-      d.setHours(23, 59, 0, 0);
       break;
-    case "month_day":
+    case "month_day": {
+      const day = d.getDate();
+      d.setDate(1);
       d.setMonth(d.getMonth() + every);
-      d.setHours(23, 59, 0, 0);
+      d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
       break;
-    case "year":
+    }
+    case "year": {
+      const day = d.getDate();
+      d.setDate(1);
       d.setFullYear(d.getFullYear() + every);
-      d.setHours(23, 59, 0, 0);
+      d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
       break;
+    }
     default:
       d.setDate(d.getDate() + every);
-      d.setHours(23, 59, 0, 0);
   }
   return d.toISOString();
 }
@@ -355,11 +357,6 @@ function nextDueDate(dueAt, recurrence) {
 function nextDailyDueFrom(baseDate, every) {
   const d = baseDate ? new Date(baseDate) : new Date();
   d.setDate(d.getDate() + every);
-  if (baseDate) {
-    d.setHours(d.getHours(), d.getMinutes(), 0, 0);
-  } else {
-    d.setHours(23, 59, 0, 0);
-  }
   return d.toISOString();
 }
 
@@ -372,7 +369,6 @@ function nextWeeklyDate(base, every, days) {
   for (let i = 1; i <= 366; i += 1) {
     const candidate = new Date(baseDate);
     candidate.setDate(candidate.getDate() + i);
-    candidate.setHours(23, 59, 0, 0);
     const weekStart = new Date(candidate);
     weekStart.setHours(0, 0, 0, 0);
     weekStart.setDate(weekStart.getDate() - weekStart.getDay());
@@ -382,7 +378,6 @@ function nextWeeklyDate(base, every, days) {
   }
   const fallback = new Date(baseDate);
   fallback.setDate(fallback.getDate() + every * 7);
-  fallback.setHours(23, 59, 0, 0);
   return fallback.toISOString();
 }
 function getCategories() {
@@ -791,22 +786,38 @@ function toggleComplete(id, done) {
   if (!task) return;
   pushUndo();
   if (done && task.recurrence) {
-    task.completed = true;
-    task.originalDueAt = task.dueAt;
-    if (task.recurrence.unit === "day") {
-      const now = new Date();
-      const reopen = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 0, 0);
-      task.reopenAt = reopen.toISOString();
-      task.dueAt = nextDailyDueFrom(task.originalDueAt, task.recurrence.every);
-    } else {
-      task.dueAt = nextDueDate(task.dueAt, task.recurrence);
-      task.reopenAt = null;
-    }
+    const completedAt = new Date().toISOString();
+    const scheduledDueAt = task.dueAt;
+    const completedTask = {
+      ...task,
+      id: uid(),
+      dueAt: scheduledDueAt || completedAt,
+      originalDueAt: scheduledDueAt || completedAt,
+      recurrence: null,
+      recurrenceGhost: true,
+      completed: true,
+      reopenAt: null,
+      notify: false,
+      reminders: [],
+      subtasks: Array.isArray(task.subtasks) ? task.subtasks.map(st => ({ ...st, done: true })) : [],
+      progress: 100,
+      createdAt: completedAt,
+    };
+    tasks.push(completedTask);
+
+    const nextDueAt = task.recurrence.unit === "day"
+      ? nextDailyDueFrom(scheduledDueAt || completedAt, task.recurrence.every)
+      : nextDueDate(scheduledDueAt || completedAt, task.recurrence);
+    task.dueAt = nextDueAt;
+    task.originalDueAt = nextDueAt;
+    task.completed = false;
+    task.reopenAt = null;
+    task.recurrenceGhost = false;
     if (Array.isArray(task.subtasks)) {
-      for (const st of task.subtasks) st.done = true;
+      for (const st of task.subtasks) st.done = false;
     }
-    task.progress = 100;
-    showToast("Recurring task completed. It will reopen on the next due date.");
+    task.progress = 0;
+    showToast("Recurring task completed. Its next occurrence is scheduled.");
   } else {
     task.completed = done;
     if (!done && task.recurrence && task.originalDueAt) {
@@ -1080,6 +1091,7 @@ function render() {
 
     toggle.checked = !!task.completed;
     if (task.completed) node.classList.add("completed");
+    if (task.recurrenceGhost) node.classList.add("recurrenceGhost");
     title.textContent = task.text;
     category.textContent = task.category ? `#${task.category}` : "#uncategorized";
     priority.textContent = `Priority ${task.priority ?? 3}`;
@@ -1128,9 +1140,9 @@ function render() {
       const now = new Date();
       const label = formatDue(dueDate, settings.dueDisplay);
       if (task.completed && task.recurrence) {
-      due.textContent = `Reopens ${reopenDate.toLocaleString()}`;
+        due.textContent = `Reopens ${reopenDate.toLocaleString()}`;
       } else {
-        due.textContent = label;
+        due.textContent = task.recurrence ? formatRecurringDue(task) || label : label;
       }
       due.classList.add("due");
       if (dueDate < now && !task.completed) due.classList.add("overdue");
@@ -1747,6 +1759,42 @@ function formatDue(date, mode) {
   }
 
   return `Due ${date.toLocaleString()}`;
+}
+
+function formatRecurringDue(task) {
+  if (!task.recurrence || !task.dueAt) return null;
+  const date = new Date(task.dueAt);
+  if (Number.isNaN(date.getTime())) return null;
+  const recurrence = task.recurrence;
+  const every = Math.max(1, Number(recurrence.every) || 1);
+  const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const interval = every === 1 ? "" : `${every} `;
+
+  switch (recurrence.unit) {
+    case "day":
+      return every === 1 ? `Due ${time}` : `Due every ${interval}days, ${time}`;
+    case "week": {
+      const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const days = (recurrence.days && recurrence.days.length ? recurrence.days : [date.getDay()])
+        .map(Number)
+        .filter(day => Number.isInteger(day) && day >= 0 && day < names.length)
+        .map(day => names[day]);
+      if (days.length === 0) days.push(names[date.getDay()]);
+      const dayText = days.join(", ");
+      const schedule = every === 1 ? `every ${dayText}` : `every ${every} weeks on ${dayText}`;
+      return `Due ${schedule}, ${time}`;
+    }
+    case "month_end":
+      return `Due at the end of every ${interval}month${every === 1 ? "" : "s"}, ${time}`;
+    case "month_day":
+      return `Due every ${interval}month${every === 1 ? "" : "s"} on day ${date.getDate()}, ${time}`;
+    case "year": {
+      const month = new Intl.DateTimeFormat(undefined, { month: "long" }).format(date);
+      return `Due every ${interval}year${every === 1 ? "" : "s"} on ${month} ${date.getDate()}, ${time}`;
+    }
+    default:
+      return null;
+  }
 }
 
 function showUndo(text) {
@@ -2373,6 +2421,7 @@ function renderCalendar() {
     row.className = "calendarItem"
       + (entry.kind === "event" ? " event" : "")
       + (entry.completed ? " done" : "")
+      + (entry.recurrenceGhost ? " recurrenceGhost" : "")
       + (entry.overdue ? " overdue" : "")
       + (entry.marked ? " marked" : "")
       + (entry.overlap ? " overlap" : "");
@@ -2622,6 +2671,7 @@ function buildCalendarMap(year, month, rangeStart, rangeEnd) {
           text: t.text,
           completed,
           overdue,
+          recurrenceGhost: !!t.recurrenceGhost,
           time: formatTaskTime({ dueAt: dateObj.toISOString() }),
           timeKey: dateObj.getTime(),
           marked: !!t.marked,

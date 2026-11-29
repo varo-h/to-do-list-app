@@ -284,6 +284,7 @@ button:hover, .file:hover { transform: translateY(-1px); box-shadow: var(--shado
 .title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: 18px; }
 .item.completed { opacity: 0.7; }
 .item.completed .title { text-decoration: line-through; }
+.item.recurrenceGhost { opacity: 0.5; }
 
 .meta { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 
@@ -622,6 +623,12 @@ button:hover, .file:hover { transform: translateY(-1px); box-shadow: var(--shado
 .calendarItem.done {
   opacity: 0.5;
   text-decoration: line-through;
+}
+
+.calendarItem.recurrenceGhost {
+  border-left-style: dashed;
+  background: rgba(232, 225, 216, 0.04);
+  border-radius: 0 6px 6px 0;
 }
 
 .calendarItem.overdue {

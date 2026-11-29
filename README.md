@@ -106,7 +106,7 @@ Tasks can recur:
 - On the same day every selected number of months
 - Yearly
 
-When a recurring task is completed, it advances to the next due date and is reopened automatically at the appropriate time. Subtasks and progress reset when it reopens.
+When a recurring task is completed, a completed copy is recorded on that occurrence's scheduled date, even if it is completed earlier or later. The active task advances to its next due date; completing it again records another ghost for that occurrence. Subtasks and progress reset for the next occurrence. Daily and weekly due labels show the recurrence and scheduled time instead of a specific calendar date.
 
 ### Notifications
 
