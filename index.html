@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>To-Do list</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="logo">?</div>
+      <div>
+        <h1>to do list</h1>
+        <p class="sub">yay</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="notifyBtn" class="ghost">Enable Notifications</button>
+      <button id="exportBtn" class="ghost">Export</button>
+      <label class="ghost file">
+        Import
+        <input id="importInput" type="file" accept="application/json" />
+      </label>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-page="tasksPage">Tasks</button>
+    <button class="tab" data-page="eventsPage">Events</button>
+    <button class="tab" data-page="notesPage">Notes</button>
+    <button class="tab" data-page="calendarPage">Calendar</button>
+  </nav>
+
+  <main class="grid" id="tasksPage">
+    <div class="col">
+      <section class="card">
+        <h2>Quick Jot</h2>
+        <p class="hint">Type one task per line. Use category headers like "work:" then tasks below. Add a due date to a header, like "work (30/11 13:00):", to apply it to every task under it; a date on a task overrides it.</p>
+        <textarea id="jotInput" placeholder="category:
+task title (dd/mm[/yy] xx:xx)
+- subtask(s)" rows="6"></textarea>
+        <div class="row">
+          <button id="addJotBtn">Add</button>
+          <button id="clearJotBtn" class="ghost">Clear</button>
+        </div>
+        <details class="details">
+          <summary>Optional defaults for this batch</summary>
+          <div class="form">
+            <label>Category
+              <select id="batchCategorySelect"></select>
+              <input id="batchCategoryNew" type="text" placeholder="New category" class="hidden" />
+            </label>
+            <label>Priority
+              <input id="batchPriority" type="number" min="1" max="10" value="3" />
+            </label>
+            <label>Difficulty
+              <input id="batchDifficulty" type="number" min="0" max="10" value="3" />
+            </label>
+            <label>Due
+              <input id="batchDue" type="text" inputmode="numeric" placeholder="DD/MM[/YY] HH:MM" />
+            </label>
+            <div class="row">
+              <button type="button" class="ghost batchDuePreset" data-days="0">Today</button>
+              <button type="button" class="ghost batchDuePreset" data-days="1">Tomorrow</button>
+              <button type="button" class="ghost batchDuePreset" data-days="7">Next Week</button>
+            </div>
+            <label class="check">
+              <input id="batchNotify" type="checkbox" />
+              Notify on due
+            </label>
+            <label>Reminders (minutes before, comma)
+              <input id="batchReminders" type="text" placeholder="60, 1440" />
+            </label>
+            <div class="row">
+              <button type="button" class="ghost batchPreset" data-min="60">+1h</button>
+              <button type="button" class="ghost batchPreset" data-min="1440">+1d</button>
+              <button type="button" class="ghost batchPreset" data-min="10080">+1w</button>
+            </div>
+            <label>Recurs every
+              <div class="row">
+                <input id="batchRecurEvery" type="number" min="1" placeholder="e.g. 1" />
+                <select id="batchRecurUnit">
+                  <option value="">None</option>
+                  <option value="day">Day(s)</option>
+                  <option value="week">Week(s)</option>
+                  <option value="month_end">Month(s) - End</option>
+                  <option value="month_day">Month(s) - Same Day</option>
+                  <option value="year">Year(s)</option>
+                </select>
+              </div>
+            </label>
+            <div id="batchWeekdays" class="weekDays hidden">
+              <span class="hint">Weekly on</span>
+              <label><input type="checkbox" data-day="0" />Sun</label>
+              <label><input type="checkbox" data-day="1" />Mon</label>
+              <label><input type="checkbox" data-day="2" />Tue</label>
+              <label><input type="checkbox" data-day="3" />Wed</label>
+              <label><input type="checkbox" data-day="4" />Thu</label>
+              <label><input type="checkbox" data-day="5" />Fri</label>
+              <label><input type="checkbox" data-day="6" />Sat</label>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="row space">
+        <h2>Tasks</h2>
+        <div class="row">
+          <select id="dueDisplaySelect">
+            <option value="absolute_date">Due: Date (YYYY-MM-DD)</option>
+            <option value="countdown">Due: Countdown</option>
+            <option value="day_date">Due: Day + Date</option>
+            <option value="relative">Due: Relative + Time</option>
+          </select>
+          <select id="sortSelect">
+            <option value="due_asc">Sort: Deadline soonest</option>
+            <option value="due_desc">Sort: Deadline latest</option>
+            <option value="priority_desc">Sort: Priority high -> low</option>
+            <option value="priority_asc">Sort: Priority low -> high</option>
+            <option value="difficulty_desc">Sort: Difficulty high -> low</option>
+            <option value="difficulty_asc">Sort: Difficulty low -> high</option>
+            <option value="category_asc">Sort: Category A -> Z</option>
+            <option value="category_desc">Sort: Category Z -> A</option>
+            <option value="created_desc">Sort: Newest</option>
+            <option value="created_asc">Sort: Oldest</option>
+          </select>
+        </div>
+      </div>
+
+      <details class="details">
+        <summary>Filter categories</summary>
+        <div id="filterBox" class="filter"></div>
+        <label class="tag"><input id="filterRecurring" type="checkbox" />Recurring only</label>
+        <div class="manage">
+          <div class="manageTitle">Manage categories</div>
+          <div id="categoryManage" class="manageList"></div>
+        </div>
+      </details>
+
+      <div class="row space">
+        <div id="stats" class="stats"></div>
+        <button id="restoreYesterdayBtn" class="ghost">Restore Yesterday</button>
+      </div>
+      <div id="list" class="list"></div>
+    </section>
+  </main>
+
+  <main class="grid hidden" id="eventsPage">
+    <section class="card">
+      <h2>Event Jot</h2>
+      <p class="hint">Use event: for events, or heading: for calendar headings. Example: heading one (M, 11/11) or heading three (2).</p>
+      <textarea id="eventJotInput" placeholder="event:
+event name (dd/mm[/yy] xx:xx-xx:xx) @ location
+
+heading:
+heading one (M, 11/11)
+
+task title (dd/mm[/yy] xx:xx)" rows="6"></textarea>
+      <div class="row">
+        <button id="addEventJotBtn">Add</button>
+        <button id="clearEventJotBtn" class="ghost">Clear</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="row space">
+        <h2>Events</h2>
+        <select id="eventOrderSelect">
+          <option value="closest">Closest first</option>
+          <option value="recent">Recently added</option>
+        </select>
+      </div>
+      <div id="eventList" class="list"></div>
+      <h3 id="pastEventsTitle" class="subhead hidden">Past events</h3>
+      <div id="pastEventList" class="list hidden"></div>
+    </section>
+  </main>
+
+  <main class="grid hidden" id="notesPage">
+    <section class="card notes">
+      <div class="row space">
+        <h2>Notes</h2>
+        <button id="newNoteBtn">New Note</button>
+      </div>
+      <div class="notesGrid">
+        <div class="notesList" id="notesList"></div>
+        <div class="notesEditor">
+          <input id="noteTitle" type="text" placeholder="Note title" />
+          <textarea id="noteBody" rows="14" placeholder="Start writing..."></textarea>
+          <div class="row">
+            <button id="saveNoteBtn">Save</button>
+            <button id="deleteNoteBtn" class="ghost">Delete</button>
+            <span id="noteStatus" class="hint"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <main class="grid hidden" id="calendarPage">
+    <section class="card notes">
+      <div class="row space">
+        <div class="row">
+          <h2>Calendar</h2>
+          <button id="calToday" class="ghost">Today</button>
+        </div>
+        <div class="row">
+          <button id="calPrev" class="ghost">Prev</button>
+          <div id="calLabel"></div>
+          <button id="calNext" class="ghost">Next</button>
+        </div>
+      </div>
+      <div id="calendarGrid" class="calendarGrid"></div>
+    </section>
+  </main>
+
+  <template id="itemTpl">
+    <div class="item">
+      <div class="itemHead">
+        <span class="title"></span>
+        <div class="itemControls">
+          <label class="check">
+            <input class="toggle" type="checkbox" />
+            <span>Done</span>
+          </label>
+          <div class="warn"></div>
+        </div>
+      </div>
+      <div class="meta">
+        <span class="pill category"></span>
+        <span class="pill priority"></span>
+        <span class="pill difficulty"></span>
+        <span class="pill due"></span>
+        <span class="pill progress"></span>
+      </div>
+      <div class="row">
+        <button class="ghost edit">Edit</button>
+        <button class="ghost detailsBtn">Details</button>
+        <button class="ghost delete">Delete</button>
+      </div>
+      <div class="detailsPane"></div>
+      <div class="editor hidden">
+        <input class="editTitle" type="text" />
+        <textarea class="editNotes notesArea" rows="2" placeholder="Notes..."></textarea>
+        <div class="form">
+          <label>Category
+            <select class="editCategorySelect"></select>
+            <input class="editCategoryNew hidden" type="text" placeholder="New category" />
+          </label>
+          <label>Priority
+            <input class="editPriority" type="number" min="1" max="10" />
+          </label>
+          <label>Difficulty
+            <input class="editDifficulty" type="number" min="0" max="10" />
+          </label>
+          <label>Due
+            <input class="editDue" type="text" inputmode="numeric" placeholder="DD/MM[/YY] HH:MM" />
+          </label>
+          <div class="row">
+            <button type="button" class="ghost duePreset" data-days="0">Today</button>
+            <button type="button" class="ghost duePreset" data-days="1">Tomorrow</button>
+            <button type="button" class="ghost duePreset" data-days="7">Next Week</button>
+            <button type="button" class="ghost duePresetWeekday" data-weekday="1">Next Mon</button>
+            <button type="button" class="ghost duePresetWeekday" data-weekday="5">Next Fri</button>
+            <button type="button" class="ghost duePresetWeekday" data-weekday="0">Next Sun</button>
+          </div>
+          <label class="check">
+            <input class="editNotify" type="checkbox" />
+            Notify on due
+          </label>
+          <label>Reminders (minutes before, comma)
+            <input class="editReminders" type="text" placeholder="60, 1440" />
+          </label>
+          <div class="row">
+            <button type="button" class="ghost remindPreset" data-min="60">+1h</button>
+            <button type="button" class="ghost remindPreset" data-min="1440">+1d</button>
+            <button type="button" class="ghost remindPreset" data-min="10080">+1w</button>
+          </div>
+          <label>Recurs every
+            <div class="row">
+              <input class="editRecurEvery" type="number" min="1" placeholder="e.g. 1" />
+              <select class="editRecurUnit">
+                <option value="">None</option>
+                <option value="day">Day(s)</option>
+                <option value="week">Week(s)</option>
+                <option value="month_end">Month(s) - End</option>
+                <option value="month_day">Month(s) - Same Day</option>
+                <option value="year">Year(s)</option>
+              </select>
+            </div>
+          </label>
+          <div class="weekDays hidden">
+            <span class="hint">Weekly on</span>
+            <label><input type="checkbox" data-day="0" />Sun</label>
+            <label><input type="checkbox" data-day="1" />Mon</label>
+            <label><input type="checkbox" data-day="2" />Tue</label>
+            <label><input type="checkbox" data-day="3" />Wed</label>
+            <label><input type="checkbox" data-day="4" />Thu</label>
+            <label><input type="checkbox" data-day="5" />Fri</label>
+            <label><input type="checkbox" data-day="6" />Sat</label>
+          </div>
+          <label>Progress
+            <input class="editProgress" type="range" min="0" max="100" step="5" />
+          </label>
+        </div>
+        <div class="subtasks">
+          <div class="row space">
+            <span class="hint">Subtasks</span>
+          </div>
+          <div class="subtaskList"></div>
+          <div class="row">
+            <input class="subtaskInput" type="text" placeholder="Add subtask..." />
+            <button type="button" class="ghost addSubtask">Add</button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="save">Save</button>
+          <button class="ghost cancel">Cancel</button>
+        </div>
+      </div>
+      <button type="button" class="cornerMark" aria-label="Mark task"></button>
+      <div class="cornerDot hidden"></div>
+    </div>
+  </template>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="undoBar" class="undo hidden">
+    <span id="undoText"></span>
+    <button id="undoBtn" class="ghost">Undo</button>
+  </div>
+  <div class="pinFloat">
+    <div class="pinHead">
+      <button id="pinMinBtn" class="ghost">-</button>
+    </div>
+    <textarea id="pinboardInput" rows="3" placeholder="Pinboard..."></textarea>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
