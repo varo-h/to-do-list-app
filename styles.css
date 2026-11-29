@@ -625,7 +625,7 @@ button:hover, .file:hover { transform: translateY(-1px); box-shadow: var(--shado
 }
 
 .calendarItem.overdue {
-  border-left-color: #ff0000fa;
+  border-left-color: #ff0000;
   color: #f08e8e;
 }
 
