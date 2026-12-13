@@ -106,9 +106,12 @@ task title (dd/mm[/yy] xx:xx) (this overrides the category due date)
     </div>
 
     <section class="card">
-      <div class="row space">
-        <h2>Tasks</h2>
-        <div class="row">
+      <div class="taskHeader">
+        <div class="taskTitleActions">
+          <h2>Tasks</h2>
+          <button id="addManualTaskBtn">+ Add task</button>
+        </div>
+        <div class="taskHeaderControls">
           <select id="dueDisplaySelect">
             <option value="absolute_date">Due: Date (YYYY-MM-DD)</option>
             <option value="countdown">Due: Countdown</option>
@@ -131,11 +134,15 @@ task title (dd/mm[/yy] xx:xx) (this overrides the category due date)
       </div>
 
       <details class="details">
-        <summary>Filter categories</summary>
+        <summary>Filter &amp; manage categories</summary>
         <div id="filterBox" class="filter"></div>
         <label class="tag"><input id="filterRecurring" type="checkbox" />Recurring only</label>
         <div class="manage">
           <div class="manageTitle">Manage categories</div>
+          <div class="manageItem categoryAdd">
+            <input id="newCategoryName" type="text" placeholder="New category name" aria-label="New category name" />
+            <button id="addCategoryBtn" type="button">Add category</button>
+          </div>
           <div id="categoryManage" class="manageList"></div>
         </div>
       </details>
@@ -167,10 +174,15 @@ task title (dd/mm[/yy] xx:xx)" rows="6"></textarea>
     <section class="card">
       <div class="row space">
         <h2>Events</h2>
-        <select id="eventOrderSelect">
-          <option value="closest">Closest first</option>
-          <option value="recent">Recently added</option>
-        </select>
+        <div class="row">
+          <select id="eventOrderSelect">
+            <option value="closest">Closest first</option>
+            <option value="recent">Recently added</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <button id="addManualEventBtn">+ Add event</button>
       </div>
       <div id="eventList" class="list"></div>
       <h3 id="pastEventsTitle" class="subhead hidden">Past events</h3>
@@ -249,12 +261,14 @@ task title (dd/mm[/yy] xx:xx)" rows="6"></textarea>
             <select class="editCategorySelect"></select>
             <input class="editCategoryNew hidden" type="text" placeholder="New category" />
           </label>
-          <label>Priority
-            <input class="editPriority" type="number" min="1" max="10" />
-          </label>
-          <label>Difficulty
-            <input class="editDifficulty" type="number" min="0" max="10" />
-          </label>
+          <div class="fieldPair">
+            <label>Priority
+              <input class="editPriority" type="number" min="1" max="10" />
+            </label>
+            <label>Difficulty
+              <input class="editDifficulty" type="number" min="0" max="10" />
+            </label>
+          </div>
           <label>Due
             <input class="editDue" type="text" inputmode="numeric" placeholder="DD/MM[/YY] HH:MM" />
           </label>

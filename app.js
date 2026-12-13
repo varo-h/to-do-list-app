@@ -8,6 +8,7 @@ const SNAPSHOT_KEY = "tdbg_daily_snapshots_v1";
 const jotInput = document.getElementById("jotInput");
 const addJotBtn = document.getElementById("addJotBtn");
 const clearJotBtn = document.getElementById("clearJotBtn");
+const addManualTaskBtn = document.getElementById("addManualTaskBtn");
 const listEl = document.getElementById("list");
 const itemTpl = document.getElementById("itemTpl");
 const sortSelect = document.getElementById("sortSelect");
@@ -19,6 +20,8 @@ const exportBtn = document.getElementById("exportBtn");
 const importInput = document.getElementById("importInput");
 const filterBox = document.getElementById("filterBox");
 const categoryManage = document.getElementById("categoryManage");
+const newCategoryName = document.getElementById("newCategoryName");
+const addCategoryBtn = document.getElementById("addCategoryBtn");
 const filterRecurring = document.getElementById("filterRecurring");
 const undoBar = document.getElementById("undoBar");
 const undoText = document.getElementById("undoText");
@@ -54,6 +57,7 @@ const eventJotInput = document.getElementById("eventJotInput");
 const addEventJotBtn = document.getElementById("addEventJotBtn");
 const clearEventJotBtn = document.getElementById("clearEventJotBtn");
 const eventList = document.getElementById("eventList");
+const addManualEventBtn = document.getElementById("addManualEventBtn");
 const pastEventList = document.getElementById("pastEventList");
 const pastEventsTitle = document.getElementById("pastEventsTitle");
 const eventOrderSelect = document.getElementById("eventOrderSelect");
@@ -143,10 +147,10 @@ function savePinboard() {
 function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { dueDisplay: "absolute_date", categoryColors: {}, eventOrder: "closest" };
-    return { dueDisplay: "absolute_date", categoryColors: {}, eventOrder: "closest", ...JSON.parse(raw) };
+    if (!raw) return { dueDisplay: "absolute_date", categoryColors: {}, categories: [], eventOrder: "closest" };
+    return { dueDisplay: "absolute_date", categoryColors: {}, categories: [], eventOrder: "closest", ...JSON.parse(raw) };
   } catch {
-    return { dueDisplay: "absolute_date", categoryColors: {}, eventOrder: "closest" };
+    return { dueDisplay: "absolute_date", categoryColors: {}, categories: [], eventOrder: "closest" };
   }
 }
 
@@ -381,7 +385,9 @@ function nextWeeklyDate(base, every, days) {
   return fallback.toISOString();
 }
 function getCategories() {
-  const set = new Set();
+  const set = new Set((Array.isArray(settings.categories) ? settings.categories : [])
+    .map(normalizeCategory)
+    .filter(Boolean));
   let hasUncategorized = false;
   for (const t of tasks) {
     if (t.kind !== "task") continue;
@@ -606,6 +612,26 @@ function renderCategoryManager() {
   }
 }
 
+function addCategory() {
+  const category = normalizeCategory(newCategoryName.value);
+  if (!category) {
+    showToast("Enter a category name first.");
+    newCategoryName.focus();
+    return;
+  }
+  if (!saveAnyOpenEditor()) return;
+  if (getCategories().list.includes(category)) {
+    showToast("That category already exists.");
+    newCategoryName.focus();
+    return;
+  }
+  settings.categories = [...(Array.isArray(settings.categories) ? settings.categories : []), category];
+  saveSettings();
+  newCategoryName.value = "";
+  render();
+  showToast(`Added category "${category}".`);
+}
+
 function getCategoryColor(category) {
   const id = settings.categoryColors[category];
   if (!id) return null;
@@ -619,6 +645,8 @@ function deleteCategory(cat) {
   for (const task of tasks) {
     if (normalizeCategory(task.category) === normalized) task.category = "";
   }
+  settings.categories = (Array.isArray(settings.categories) ? settings.categories : [])
+    .filter(category => normalizeCategory(category) !== normalized);
   selectedCategories.delete(normalized);
   delete settings.categoryColors[normalized];
   save();
@@ -634,6 +662,10 @@ function mergeCategories(from, to) {
   for (const task of tasks) {
     if (normalizeCategory(task.category) === src) task.category = dest;
   }
+  settings.categories = Array.from(new Set([
+    ...(Array.isArray(settings.categories) ? settings.categories : []).filter(category => normalizeCategory(category) !== src),
+    dest,
+  ]));
   if (settings.categoryColors[src] && !settings.categoryColors[dest]) {
     settings.categoryColors[dest] = settings.categoryColors[src];
   }
@@ -832,6 +864,49 @@ function toggleComplete(id, done) {
   save();
   scheduleAll();
   render();
+}
+
+function addManualTask() {
+  if (!saveAnyOpenEditor()) return;
+  const now = new Date().toISOString();
+  const task = {
+    id: uid(),
+    text: "New task",
+    category: "",
+    priority: 3,
+    difficulty: 3,
+    dueAt: null,
+    originalDueAt: null,
+    notify: false,
+    reminders: [],
+    recurrence: null,
+    recurrenceGhost: false,
+    manualDraft: true,
+    notes: "",
+    description: "",
+    subtasks: [],
+    progress: 0,
+    completed: false,
+    createdAt: now,
+    kind: "task",
+    eventStart: null,
+    eventEnd: null,
+  };
+  pushUndo();
+  tasks.push(task);
+  selectedCategories.clear();
+  if (filterRecurring) filterRecurring.checked = false;
+  save();
+  scheduleAll();
+  render();
+
+  const row = Array.from(listEl.children).find(item => item.dataset.id === task.id);
+  if (!row) return;
+  row.querySelector(".editor").classList.remove("hidden");
+  row.classList.add("editing");
+  const title = row.querySelector(".editTitle");
+  title.focus();
+  title.select();
 }
 
 function deleteTask(id) {
@@ -1241,6 +1316,7 @@ function render() {
         priority: clampNumber(editPriority.value, 1, 10, 3),
         difficulty: clampNumber(editDifficulty.value, 0, 10, 3),
         dueAt,
+        manualDraft: false,
         notify: editNotify.checked,
         reminders: parseReminders(editReminders.value),
         recurrence: parseRecurrence(editRecurEvery.value, editRecurUnit.value, getWeekdaySelection(editWeekdays), dueAt),
@@ -1250,9 +1326,16 @@ function render() {
       node.classList.remove("editing");
     });
 
-    cancelBtn.addEventListener("click", () => {
+    cancelBtn.addEventListener("click", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (task.manualDraft) {
+        deleteTask(task.id);
+        return;
+      }
       editor.classList.add("hidden");
       node.classList.remove("editing");
+      save();
     });
 
     listEl.appendChild(node);
@@ -1840,6 +1923,18 @@ function saveOpenEditor() {
     return true;
   }
   return false;
+}
+
+function saveAnyOpenEditor() {
+  if (document.querySelector(".item.editing")) {
+    saveOpenEditor();
+    if (document.querySelector(".item.editing")) return false;
+  }
+  if (document.querySelector(".item.eventEditing")) {
+    saveOpenEventEditor();
+    if (document.querySelector(".item.eventEditing")) return false;
+  }
+  return true;
 }
 
 function saveOpenEventEditor() {
@@ -2767,6 +2862,48 @@ function addFromEventJot() {
   renderEvents();
 }
 
+function addManualEvent() {
+  if (!saveAnyOpenEditor()) return;
+  const start = new Date();
+  const end = new Date(start.getTime() + 30 * 60000);
+  const event = {
+    id: uid(),
+    text: "New event",
+    category: "",
+    priority: 3,
+    difficulty: 3,
+    dueAt: null,
+    originalDueAt: null,
+    notify: false,
+    reminders: [],
+    recurrence: null,
+    notes: "",
+    description: "",
+    subtasks: [],
+    progress: 0,
+    completed: false,
+    createdAt: start.toISOString(),
+    kind: "event",
+    manualDraft: true,
+    eventStart: start.toISOString(),
+    eventEnd: end.toISOString(),
+    location: "",
+  };
+  pushUndo();
+  tasks.push(event);
+  save();
+  renderEvents();
+  renderCalendar();
+
+  const row = Array.from(eventList.children).find(item => item.dataset.id === event.id);
+  if (!row) return;
+  row.querySelector(".editor").classList.remove("hidden");
+  row.classList.add("eventEditing");
+  const title = row.querySelector(".evTitle");
+  title.focus();
+  title.select();
+}
+
 function resetEventJot() {
   if (!eventJotInput) return;
   eventJotInput.value = "event:\n";
@@ -3065,7 +3202,13 @@ function renderEvents() {
       editor.classList.toggle("hidden");
       row.classList.toggle("eventEditing", !editor.classList.contains("hidden"));
     });
-    cancelBtn.addEventListener("click", () => {
+    cancelBtn.addEventListener("click", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (ev.manualDraft) {
+        delBtn.click();
+        return;
+      }
       editor.classList.add("hidden");
       row.classList.remove("eventEditing");
     });
@@ -3131,6 +3274,7 @@ function renderEvents() {
         recurrence.except = Array.from(new Set(exceptDates.filter(Boolean))).sort();
       }
       ev.recurrence = recurrence;
+      ev.manualDraft = false;
       save();
       row.classList.add("pulse");
       setTimeout(() => row.classList.remove("pulse"), 700);
@@ -3179,6 +3323,27 @@ function renderEvents() {
 
 if (addEventJotBtn) addEventJotBtn.addEventListener("click", addFromEventJot);
 if (clearEventJotBtn) clearEventJotBtn.addEventListener("click", resetEventJot);
+if (addManualTaskBtn) {
+  addManualTaskBtn.addEventListener("click", e => {
+    e.stopPropagation();
+    addManualTask();
+  });
+}
+if (addManualEventBtn) {
+  addManualEventBtn.addEventListener("click", e => {
+    e.stopPropagation();
+    addManualEvent();
+  });
+}
+if (addCategoryBtn) addCategoryBtn.addEventListener("click", addCategory);
+if (newCategoryName) {
+  newCategoryName.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addCategory();
+    }
+  });
+}
 if (eventJotInput && !eventJotInput.value.trim()) resetEventJot();
 if (eventJotInput) {
   eventJotInput.addEventListener("keydown", e => {

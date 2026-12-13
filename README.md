@@ -9,6 +9,9 @@ A lightweight, browser-based task manager for organizing tasks, events, notes, a
 ### Tasks
 
 - Add tasks quickly, one task per line
+- Add a task manually and fill in its details in the task editor
+- Cancel a new task draft to discard it; canceling edits to a saved task only closes the editor
+- Cancel a manually added event draft to discard it; canceling edits to a saved event only closes the editor
 - Assign a category, priority, difficulty, due date, and notes
 - Mark tasks as complete or incomplete
 - Edit task details in-place
@@ -69,7 +72,7 @@ Individual task dates can override batch defaults.
 
 ### Categories
 
-- Create categories with task editors or Quick Jot
+- Create standalone categories from the category manager, or create them while editing a task or Quick Jot batch
 - Filter tasks by one or more categories
 - Show all categories or only uncategorized tasks
 - Filter to recurring tasks

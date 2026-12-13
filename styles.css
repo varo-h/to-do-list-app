@@ -135,6 +135,10 @@ button:hover, .file:hover { transform: translateY(-1px); box-shadow: var(--shado
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .row > * { min-width: 0; }
 .space { justify-content: space-between; }
+.taskHeader { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 10px; }
+.taskTitleActions { display: grid; justify-items: start; }
+.taskHeaderControls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.taskHeaderControls select { width: auto; min-width: 0; max-width: 100%; }
 
 .hint { color: var(--muted); margin: 0 0 10px; }
 
@@ -157,6 +161,7 @@ button:hover, .file:hover { transform: translateY(-1px); box-shadow: var(--shado
 
 .form { display: grid; gap: 10px; margin-top: 12px; }
 .form label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.fieldPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
 
 .weekDays {
@@ -203,6 +208,8 @@ button:hover, .file:hover { transform: translateY(-1px); box-shadow: var(--shado
   border: var(--border);
   font-size: 13px;
 }
+
+.manageItem.categoryAdd input { flex: 1; }
 
 .list { display: grid; gap: 14px; margin-top: 10px; min-width: 0; }
 .details + .stats {
