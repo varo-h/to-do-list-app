@@ -598,7 +598,7 @@ button:hover, .file:hover { transform: translateY(-1px); box-shadow: var(--shado
 }
 
 .calendarItem {
-  border-left: 3px solid #2c7a6f;
+  border-left: 3px solid #7a6e2c;
   padding-left: 6px;
   position: relative;
   min-width: 0;
